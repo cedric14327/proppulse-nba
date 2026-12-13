@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PropPulse NBA</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111a2b;--line:#25334b;--muted:#91a0b8;--green:#35d39a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fc;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px max(18px,calc((100% - 1180px)/2));background:#0d1524;border-bottom:1px solid var(--line)}
+.brand{font-size:24px;font-weight:850;letter-spacing:-.7px}.brand span{color:var(--green)}header p{color:var(--muted);margin:5px 0 0}
+main{max-width:1180px;margin:auto;padding:22px 16px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+input,select,button{background:#121d30;border:1px solid var(--line);color:#fff;border-radius:10px;padding:12px;font:inherit}
+input{flex:1;min-width:190px}button{cursor:pointer;background:var(--green);color:#06150f;font-weight:750;border:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#0b1423;border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{display:block;font-size:23px}.muted{color:var(--muted)}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px;text-transform:uppercase}
+.error{color:#ffb4a8}.pill{display:inline-block;background:#173b34;color:#8cf0c9;padding:4px 8px;border-radius:99px;font-size:12px}
+@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}header{padding:18px}}
+</style></head>
+<body>
+<header><div class="brand">PROP<span>PULSE</span> <small style="font-size:12px;color:#91a0b8">NBA</small></div><p>Player stats and prop research dashboard</p></header>
+<main>
+ <div class="toolbar">
+  <input id="search" placeholder="Search player or team…">
+  <select id="sort"><option value="PTS">Sort: Points</option><option value="REB">Rebounds</option><option value="AST">Assists</option><option value="STL">Steals</option><option value="BLK">Blocks</option></select>
+  <button onclick="loadStats()">Refresh stats</button>
+ </div>
+ <section class="panel">
+  <div class="stats">
+   <div class="stat"><span class="muted">Players loaded</span><b id="count">—</b></div>
+   <div class="stat"><span class="muted">Season</span><b style="font-size:19px">2025–26</b></div>
+   <div class="stat"><span class="muted">Data type</span><b style="font-size:17px">Per game</b></div>
+   <div class="stat"><span class="muted">Status</span><b id="status" style="font-size:17px">Loading…</b></div>
+  </div>
+ </section>
+ <section class="panel">
+  <h2 style="margin:0 0 5px">Player season stats</h2>
+  <p class="muted" style="margin-top:0">Points, rebounds, assists, steals, blocks and shooting percentages.</p>
+  <div id="message" class="muted">Connecting to public NBA stats…</div>
+  <div class="tablewrap"><table><thead><tr><th>Player</th><th>Team</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>FG%</th><th>3P%</th><th>FT%</th></tr></thead><tbody id="rows"></tbody></table></div>
+ </section>
+ <p class="muted" style="font-size:12px">Data is retrieved from public NBA statistics endpoints through nba_api. This is an unofficial community integration. Availability and completeness depend on the NBA endpoint.</p>
+</main>
+<script>
+let allStats=[];
+const fmt=(v)=>v==null?"—":(Number(v)*100).toFixed(1)+"%";
+async function loadStats(){
+ const status=document.getElementById('status'),msg=document.getElementById('message');
+ status.textContent='Loading…';msg.className='muted';msg.textContent='Requesting current season player stats…';
+ try{
+  const r=await fetch('/api/season-stats');const j=await r.json();
+  if(!r.ok)throw new Error(j.error||'Stats service unavailable');
+  allStats=j.stats||[];document.getElementById('count').textContent=allStats.length;
+  status.textContent='Connected';render();msg.textContent='Loaded '+allStats.length+' player season records.';
+ }catch(e){status.textContent='Unavailable';msg.className='error';msg.textContent=e.message+' Try refreshing later. Free public endpoints can temporarily block requests.';}
+}
+function render(){
+ const q=document.getElementById('search').value.toLowerCase(),key=document.getElementById('sort').value;
+ const data=allStats.filter(p=>(p.PLAYER_NAME||'').toLowerCase().includes(q)||(p.TEAM_ABBREVIATION||'').toLowerCase().includes(q)).sort((a,b)=>(b[key]||0)-(a[key]||0));
+ document.getElementById('rows').innerHTML=data.map(p=>`<tr><td><b>${p.PLAYER_NAME||'—'}</b></td><td><span class="pill">${p.TEAM_ABBREVIATION||'—'}</span></td><td>${p.GP??'—'}</td><td>${p.MIN??'—'}</td><td>${p.PTS??'—'}</td><td>${p.REB??'—'}</td><td>${p.AST??'—'}</td><td>${p.STL??'—'}</td><td>${p.BLK??'—'}</td><td>${fmt(p.FG_PCT)}</td><td>${fmt(p.FG3_PCT)}</td><td>${fmt(p.FT_PCT)}</td></tr>`).join('');
+}
+document.getElementById('search').addEventListener('input',render);document.getElementById('sort').addEventListener('change',render);loadStats();
+</script></body></html>
